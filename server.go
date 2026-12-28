@@ -19,14 +19,9 @@ type MCPServer struct {
 }
 
 func NewMCPServer(addr string, tools []*func() ([]byte, error)) (*MCPServer) {
-	var s_addr string = ":8080"
-	if addr!="" {
-		s_addr = addr
-	}	
-
 	return &MCPServer{
-		srv:&http.Server {Addr: s_addr,},
-		addr:s_addr,
+		srv:&http.Server {Addr: addr,},
+		addr:addr,
 		tools:tools,
 	}
 }

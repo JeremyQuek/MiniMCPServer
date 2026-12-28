@@ -76,7 +76,7 @@ func main() {
 		&fn,
 	}
 
-	mcpsrv = NewMCPServer(":8080", tools)
+	mcpsrv = NewMCPServer("127.0.0.1:8080", tools)
 	mcpsrv.Start()
 }
 

@@ -1,0 +1,101 @@
+package mcp
+
+type Property struct {
+	Type        string `json:"type"`
+	Description string `json:"description,omitempty"`
+	Items       *Property `json:"items,omitempty"`
+}
+
+type InputSchema struct {
+	Type       string              `json:"type"` // always "object"
+	Properties map[string]Property `json:"properties"`
+	Required   []string            `json:"required,omitempty"`
+	
+}
+
+type Tool struct {
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	InputSchema InputSchema `json:"inputSchema"`
+	
+}
+
+var SearchTool = Tool{
+	Name:        "search",
+	Description: "Search the web with a natural language query. Returns up to 10 results.",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"query": {Type: "string", Description: "What to search for"},
+		},
+		Required: []string{"query"},
+	},
+}
+
+var ExtractTool = Tool{
+	Name:        "extract",
+	Description: "Fetch one or more web pages and return their content as markdown.",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"urls": {
+				Type:        "array",
+				Description: "Full URLs of the pages to fetch",
+				Items:       &Property{Type: "string"},
+			},
+		},
+		Required: []string{"urls"},
+	},
+}
+
+var TimeNowTool = Tool{
+	Name:        "time_now",
+	Description: "Get the local time now, location is in Singapore UTC+0800",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{},
+		Required: []string{},
+	},
+}
+
+
+var WikipediaTool = Tool{
+	Name:        "wikipedia",
+	Description: "Search English Wikipedia by keyword, or fetch an article as plain text by exact title. Search first if unsure of the title.",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"search": {
+				Type:        "string",
+				Description: "keywords to find articles",
+			},
+			"title": {
+				Type:        "string",
+				Description: "exact title of the article to fetch",
+			},
+			"introOnly": {
+				Type:        "boolean",
+				Description: "return just the intro, which saves a lot of context",
+			},
+		},
+		Required: []string{},
+	},
+}
+
+var ReadCommandTool = Tool{
+	Name:        "read_command",
+	Description: "Run one allow-listed read-only program (ls, cat, head, tail, rg, wc, stat, diff, jq, etc.) and return its output. command is ONLY the program name; every flag and path goes in args as separate strings. Example: to run `ls -la datou`, send command \"ls\" and args [\"-la\", \"datou\"]. Never put spaces or flags in command.",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"command": {Type: "string", Description: "Program name only, a single word with no spaces or flags, e.g. \"ls\". Not \"ls -la\"."},
+			"args": {
+				Type:        "array",
+				Description: "Each flag and path as its own string, e.g. [\"-la\", \"datou\"]. Leave empty if none.",
+				Items:       &Property{Type: "string"},
+			},
+		},
+		Required: []string{"command"},
+	},
+}
+  

@@ -1,0 +1,175 @@
+package main
+
+
+import (
+	"net/http"
+	"log/slog"
+	"os"
+	"mcpserver/mcp"
+	"time"
+	"io"
+	"encoding/json"
+)
+
+
+type MCPServer struct {
+	addr string
+	tools []*func() ([]byte, error)
+	srv *http.Server
+}
+
+func NewMCPServer(addr string, tools []*func() ([]byte, error)) (*MCPServer) {
+	var s_addr string = ":8080"
+	if addr!="" {
+		s_addr = addr
+	}	
+
+	return &MCPServer{
+		srv:&http.Server {Addr: s_addr,},
+		addr:s_addr,
+		tools:tools,
+	}
+}
+
+
+func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
+	var tool_call mcp.MCPToolCall
+	json.Unmarshal(req.Params, &tool_call)
+	attrs = append(attrs, "tool", tool_call.Name)
+	var res []byte
+	var err error
+
+	switch tool_call.Name {
+		case "search":
+			query, ok := tool_call.Args["query"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "query must be a string"}
+				break
+			}
+			attrs = append(attrs, "query", query)
+			res, err = searchTavily(query)
+		case "extract":
+			raw, ok := tool_call.Args["urls"].([]any)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "urls must be an array of strings"}
+				break
+			}
+			var urls []string
+			for _, u := range raw {
+				if s, ok := u.(string); ok {
+					urls = append(urls, s)
+				}
+			}
+			attrs = append(attrs, "urls", len(urls))
+			res, err = extractTavily(urls)
+		case "time_now":
+			res,err = getTimeNow()
+		
+		case "wikipedia":
+			search, _ := tool_call.Args["search"].(string)
+			title, _ := tool_call.Args["title"].(string)
+			introOnly, _ := tool_call.Args["introOnly"].(bool)
+
+			attrs = append(attrs, "search", search)
+			attrs = append(attrs, "title", title)
+			attrs = append(attrs, "introOnly", introOnly)
+			
+			res, err = searchWikipedia(search, title, introOnly)
+		case "read_command":
+			command, ok := tool_call.Args["command"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
+				break
+			}
+			raw, _ := tool_call.Args["args"].([]any)
+			var args []string
+			for _, a := range raw {
+				if s, ok := a.(string); ok {
+					args = append(args, s)
+				}
+			}
+			attrs = append(attrs, "command", command, "args", args)
+			res, err = readCommand(command, args)
+		default:
+			resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unknown tool: " + tool_call.Name}
+			return
+	}
+	if resp.Error != nil {
+		return
+	}
+	if err != nil {
+		resp.Error = &mcp.ErrorMap{Code: mcp.InternalError, Message: tool_call.Name + " failed: " + err.Error()}
+		return 
+	}
+	resp.Result =mcp.ResultMap{"resultType": mcp.ResultComplete,  
+							"content": []map[string]any{
+							{"type": "text", "text": string(res)},
+							}}
+}
+
+
+func handleMCP(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	if r.Method != http.MethodPost {
+		slog.Debug("rejected non-POST request", "method", r.Method, "remote", r.RemoteAddr)
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	buf, err := io.ReadAll(r.Body)
+	if (err!=nil) {
+		slog.Error("read request body", "err", err)
+		resp := mcp.NewMCPResponse("-1")
+		resp.Error = &mcp.ErrorMap{Code:mcp.InternalError}
+		buf,_ = json.Marshal((resp))
+		w.Write(buf)
+		return;
+	}
+
+	var req mcp.MCPRequest
+	if err := json.Unmarshal(buf, &req); err != nil {
+		slog.Warn("invalid JSON body", "err", err)
+	}
+	slog.Debug("request body", "body", string(buf))
+
+	// Notifications (e.g. notifications/initialized) have no id and get no reply body.
+	if req.Id == nil {
+		slog.Debug("notification", "method", req.Method)
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+
+	attrs := []any{"method", req.Method, "id", req.Id}
+	resp := mcp.NewMCPResponse(req.Id)
+	switch req.Method {
+		case mcp.Initialize:
+			resp.Result = mcp.InitResponse
+
+		case mcp.ToolList:
+			resp.Result = mcp.ResultMap{"tools": []mcp.Tool{mcp.SearchTool,mcp.ExtractTool, mcp.TimeNowTool, mcp.WikipediaTool, mcp.ReadCommandTool}}
+
+		case mcp.ToolCall:
+			executeToolCall(&req, resp, attrs)
+
+		default:
+			resp.Error = &mcp.ErrorMap{Code: mcp.MethodNotFound, Message: "method not found: " + req.Method}
+	}
+
+	buf, _ = json.Marshal(resp)
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(buf)
+
+	attrs = append(attrs, "duration", time.Since(start).Round(time.Millisecond))
+	if resp.Error != nil {
+		slog.Warn("mcp request failed", append(attrs, "code", resp.Error.Code, "error", resp.Error.Message)...)
+	} else {
+		slog.Info("mcp request", attrs...)
+	}
+}
+
+func (mcp *MCPServer) Start() {
+	http.HandleFunc("/mcp", handleMCP)
+	if err := mcp.srv.ListenAndServe(); err != nil {
+		slog.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
+}

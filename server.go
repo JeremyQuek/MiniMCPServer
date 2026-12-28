@@ -101,8 +101,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 		resp.Error = &mcp.ErrorMap{Code: mcp.InternalError, Message: tool_call.Name + " failed: " + err.Error()}
 		return 
 	}
-	resp.Result =mcp.ResultMap{"resultType": mcp.ResultComplete,  
-							"content": []map[string]any{
+	resp.Result =mcp.ResultMap{"content": []map[string]any{
 							{"type": "text", "text": string(res)},
 							}}
 }
@@ -128,6 +127,13 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 	var req mcp.MCPRequest
 	if err := json.Unmarshal(buf, &req); err != nil {
 		slog.Warn("invalid JSON body", "err", err)
+		resp := mcp.NewMCPResponse(nil)
+		resp.Error = &mcp.ErrorMap{Code: mcp.ParseError, Message: "parse error: " + err.Error()}
+		buf, _ = json.Marshal(resp)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write(buf)
+		return
 	}
 	slog.Debug("request body", "body", string(buf))
 
@@ -142,6 +148,9 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 	resp := mcp.NewMCPResponse(req.Id)
 	switch req.Method {
 		case mcp.Initialize:
+			var initParams mcp.InitializeParams
+			err = json.Unmarshal(req.Params, initParams)
+			if err!= nil {slog.Info("initialize", "client_version", initParams.ProtocolVersion)}
 			resp.Result = mcp.InitResponse
 
 		case mcp.ToolList:

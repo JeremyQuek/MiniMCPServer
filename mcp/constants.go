@@ -2,13 +2,13 @@ package mcp
 
 const (
 	//Result type
-	ResultComplete = "complete"
-	InputRequired =  "input_required"
+	// ResultComplete = "complete"
+	// InputRequired =  "input_required"
 
 	//Error codes
-	HeaderMismatch = -32020
-	MissingRequiredClientCapability = -32021
-	UnsupportedProtocolVersion = -32022
+	// HeaderMismatch = -32020
+	// MissingRequiredClientCapability = -32021
+	// UnsupportedProtocolVersion = -32022
 	ParseError     = -32700 // body isn't valid JSON
 	InvalidRequest = -32600 // valid JSON, but not a proper request
 	MethodNotFound = -32601 // unknown method

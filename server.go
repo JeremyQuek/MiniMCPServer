@@ -149,7 +149,7 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 	switch req.Method {
 		case mcp.Initialize:
 			var initParams mcp.InitializeParams
-			err = json.Unmarshal(req.Params, initParams)
+			err = json.Unmarshal(req.Params, &initParams)
 			if err!= nil {slog.Info("initialize", "client_version", initParams.ProtocolVersion)}
 			resp.Result = mcp.InitResponse
 

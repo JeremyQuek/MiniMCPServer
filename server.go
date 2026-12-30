@@ -26,6 +26,15 @@ func NewMCPServer(addr string, tools []*func() ([]byte, error)) (*MCPServer) {
 		tools:tools,
 	}
 }
+var tools = []mcp.Tool{ 
+	mcp.TimeNowTool, 
+	mcp.GetWeatherTool,
+	mcp.SearchTool,
+	mcp.ExtractTool, 
+	mcp.WikipediaTool, 
+	mcp.ReadCommandTool,
+	mcp.WriteCommandTool,
+}
 
 
 func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
@@ -36,7 +45,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 	var err error
 
 	switch tool_call.Name {
-		case "search":
+		case "search_internet":
 			query, ok := tool_call.Args["query"].(string)
 			if !ok {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "query must be a string"}
@@ -44,7 +53,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "query", query)
 			res, err = searchTavily(query)
-		case "extract":
+		case "extract_url":
 			raw, ok := tool_call.Args["urls"].([]any)
 			if !ok {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "urls must be an array of strings"}
@@ -58,13 +67,30 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "urls", len(urls))
 			res, err = extractTavily(urls)
-		case "time_now":
-			res,err = getTimeNow()
-		
-		case "wikipedia":
-			search, _ := tool_call.Args["search"].(string)
-			title, _ := tool_call.Args["title"].(string)
-			introOnly, _ := tool_call.Args["introOnly"].(bool)
+		case "get_time_now":
+			location,ok := tool_call.Args["location"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a string"}
+				break
+			}
+			res,err = getTimeNow(location)
+			attrs = append(attrs, "location", location)
+		case "search_wikipedia":
+			search, ok := tool_call.Args["search"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a string"}
+				break
+			}
+			title, ok := tool_call.Args["title"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a string"}
+				break
+			}
+			introOnly, ok := tool_call.Args["introOnly"].(bool)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a bool"}
+				break
+			}
 
 			attrs = append(attrs, "search", search)
 			attrs = append(attrs, "title", title)
@@ -106,7 +132,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "days", days, "hourly", raw)
 			res, err = getWeather(days, hourly)
-		case "read_command":
+		case "read_files":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
@@ -121,6 +147,21 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "command", command, "args", args)
 			res, err = readCommand(command, args)
+		case "write_files":
+			command, ok := tool_call.Args["command"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
+				break
+			}
+			raw, _ := tool_call.Args["args"].([]any)
+			var args []string
+			for _, a := range raw {
+				if s, ok := a.(string); ok {
+					args = append(args, s)
+				}
+			}
+			attrs = append(attrs, "command", command, "args", args)
+			res, err = writeCommand(command, args)
 		default:
 			resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unknown tool: " + tool_call.Name}
 			return
@@ -185,8 +226,7 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 			resp.Result = mcp.InitResponse
 
 		case mcp.ToolList:
-			resp.Result = mcp.ResultMap{"tools": []mcp.Tool{mcp.SearchTool,mcp.ExtractTool, mcp.TimeNowTool, mcp.WikipediaTool, mcp.ReadCommandTool, mcp.GetWeatherTool}}
-
+			resp.Result = mcp.ResultMap{"tools": tools}
 		case mcp.ToolCall:
 			executeToolCall(&req, resp, attrs)
 

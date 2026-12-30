@@ -11,11 +11,23 @@ import (
 	"bytes"
 	"strconv"
 	"strings"
+	"slices"
 )
 
 
-func getTimeNow() ([]byte, error) {
-	return []byte(time.Now().String()), nil
+func getTimeNow(location_name string) ([]byte, error) {
+	cur_time := time.Now()
+
+	if location_name =="local" {
+		return []byte(cur_time.String()), nil
+	}
+
+	location, err := time.LoadLocation(location_name)
+	if err!=nil {
+			return nil, err
+	}
+	return []byte(cur_time.In(location).String()), nil
+
 }
 
 // doTavily sends the request and returns the body, or an error for network failures / non-200 replies.
@@ -160,6 +172,8 @@ func getWeather(days int, hourly map[string]bool) ([]byte, error){
 	return []byte(result), nil
 }
 
+var handlerSandbox string= "/Users/datou/Desktop/projects/mcp/bin/handler"
+
 func readCommand(command string, args []string) ([]byte, error) {
 	allow_list := []string{
 	// Browse
@@ -193,8 +207,11 @@ func readCommand(command string, args []string) ([]byte, error) {
 		}
 	}
 
-	cmd := exec.Command(command, args...)
-	cmd.Dir = "/Users"
+	// cmd := exec.Command(command, args...)
+	// cmd.Dir = "/Users"
+
+	argv := append([]string{command}, args...)
+	cmd := exec.Command(handlerSandbox, argv...)
 	
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -212,6 +229,46 @@ func readCommand(command string, args []string) ([]byte, error) {
 	}
 	return []byte(result), nil
 }
+
+func writeCommand(command string, args []string) ([]byte, error) {
+	allowed := map[string][]string{
+		"mkdir": {"-p"},
+		"touch": {},
+		"cp":    {"-r", "-R", "-n"},
+		"mv":    {"-n"},
+	}
+
+	flags, ok := allowed[command]
+	if !ok {
+		return nil, fmt.Errorf("command %q is not allowed", command)
+	}
+
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") && !slices.Contains(flags, a) {
+			return nil, fmt.Errorf("flag %q is not allowed for %s", a, command)
+		}
+	}
+
+	argv := append([]string{command}, args...)
+	cmd := exec.Command(handlerSandbox, argv...)
+	
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	err := cmd.Run()
+
+	if err != nil {
+		return nil, fmt.Errorf("%s failed: %w\n%s", command, err, stderr.String())
+	}
+
+	result := stdout.String()
+	if stderr.Len() > 0 {
+		result += "\n[stderr]\n" + stderr.String()
+	}
+	return []byte(result), nil
+}
+
 
 
 

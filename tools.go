@@ -1,17 +1,18 @@
 package main
 
 import (
-	"os/exec"
-	"errors"
-	"time"
-	"net/http"
-	"fmt"
-	"encoding/json"
-	"io"
 	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
-	"slices"
+	"time"
 )
 
 
@@ -172,7 +173,7 @@ func getWeather(days int, hourly map[string]bool) ([]byte, error){
 	return []byte(result), nil
 }
 
-var handlerSandbox string= "/Users/datou/Desktop/projects/mcp/bin/handler"
+var sandboxHandler string= os.Getenv("HANDLER")
 
 func readCommand(command string, args []string) ([]byte, error) {
 	allow_list := []string{
@@ -211,7 +212,7 @@ func readCommand(command string, args []string) ([]byte, error) {
 	// cmd.Dir = "/Users"
 
 	argv := append([]string{command}, args...)
-	cmd := exec.Command(handlerSandbox, argv...)
+	cmd := exec.Command(sandboxHandler, argv...)
 	
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -250,7 +251,7 @@ func writeCommand(command string, args []string) ([]byte, error) {
 	}
 
 	argv := append([]string{command}, args...)
-	cmd := exec.Command(handlerSandbox, argv...)
+	cmd := exec.Command(sandboxHandler, argv...)
 	
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

@@ -4,6 +4,7 @@ type Property struct {
 	Type        string `json:"type"`
 	Description string `json:"description,omitempty"`
 	Items       *Property `json:"items,omitempty"`
+	Enum        []string  `json:"enum,omitempty"`
 }
 
 type InputSchema struct {
@@ -96,6 +97,31 @@ var ReadCommandTool = Tool{
 			},
 		},
 		Required: []string{"command"},
+	},
+}
+  
+var GetWeatherTool = Tool{
+	Name:        "get_weather",
+	Description:  "This tool returns the hourly weather forecast for Singapore only. forecast_days is 1 to 16, where 1 means today. hourly lists the variables to return: temperature_2m (°C), relative_humidity_2m (%), precipitation_probability (%), rain (mm) and showers (mm). Total rainfall is rain plus showers. Example: for rain tomorrow, send forecast_days 2 and hourly [\"precipitation_probability\", \"rain\", \"showers\"]. In the response, index i in every array matches the hour at time[i].",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"forecast_days": {
+				Type: "integer", 
+				Description: "Number of days of forecast, including the current day"},
+			"hourly": {
+				Type:        "array",
+				Description: "The metrics of forecast desired, the api provides temperature, humidity, precipitation proability, rain and showers",
+				Items:      &Property{
+					Type: "string",
+					Enum: []string{
+						"temperature_2m", "relative_humidity_2m",
+						"precipitation_probability", "rain", "showers",
+					},
+				},
+			},
+		},
+		Required: []string{"hourly", "forecast_days"},
 	},
 }
   

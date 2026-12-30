@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"bytes"
+	"strconv"
 	"strings"
 )
 
@@ -115,6 +116,50 @@ func searchWikipedia(search string, title string, introOnly bool) ([]byte, error
 	return out, nil
 }
 
+
+func getWeather(days int, hourly map[string]bool) ([]byte, error){
+	args := []string{
+		"-sG", "https://api.open-meteo.com/v1/forecast",
+		"-d", "latitude=1.35",
+  		"-d", "longitude=103.82",
+	}
+
+	hourly_stats := "hourly="
+	for k,v := range(hourly) {
+		if v {
+			hourly_stats += k
+			hourly_stats += ","
+		}
+	}
+	hourly_stats = strings.TrimSuffix(hourly_stats, ",")
+
+	args = append(args, "-d")
+	args = append(args, hourly_stats)
+
+	forecast_days := "forecast_days=" + strconv.Itoa(days)
+
+	args = append(args, "-d")
+	args = append(args, forecast_days)
+	
+	args = append(args, "--data-urlencode")
+	args = append(args, "timezone=Asia/Singapore")
+	cmd := exec.Command("curl", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout= &stdout
+	cmd.Stderr= &stderr
+	err := cmd.Run()
+
+	if err != nil {
+		return nil, fmt.Errorf("%s failed: %w\n%s", "curl", err, stderr.String())
+	}
+
+	result := stdout.String()
+	if stderr.Len() > 0 {
+		result += "\n[stderr]\n" + stderr.String()
+	}
+	return []byte(result), nil
+}
+
 func readCommand(command string, args []string) ([]byte, error) {
 	allow_list := []string{
 	// Browse
@@ -167,6 +212,8 @@ func readCommand(command string, args []string) ([]byte, error) {
 	}
 	return []byte(result), nil
 }
+
+
 
 func runBash(command string) ([]byte, error) {
 	cmd := exec.Command("bash", "-c", command)

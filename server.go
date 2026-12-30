@@ -9,6 +9,7 @@ import (
 	"time"
 	"io"
 	"encoding/json"
+	"strconv"
 )
 
 
@@ -70,6 +71,41 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			attrs = append(attrs, "introOnly", introOnly)
 			
 			res, err = searchWikipedia(search, title, introOnly)
+		case "get_weather":
+			var days int
+			switch d := tool_call.Args["forecast_days"].(type) {
+			case float64:
+				days = int(d)
+			case string:
+				days, _ = strconv.Atoi(d)
+			}
+			if days < 1 || days > 16 {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "forecast_days must be an integer from 1 to 16"}
+				break
+			}
+			raw, ok := tool_call.Args["hourly"].([]any)
+			if !ok || len(raw) == 0 {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "hourly must be a non-empty array of strings"}
+				break
+			}
+			allowed := map[string]bool{
+				"temperature_2m": true, "relative_humidity_2m": true,
+				"precipitation_probability": true, "rain": true, "showers": true,
+			}
+			hourly := map[string]bool{}
+			for _, h := range raw {
+				s, _ := h.(string)
+				if !allowed[s] {
+					resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unsupported hourly variable: " + s}
+					break
+				}
+				hourly[s] = true
+			}
+			if resp.Error != nil {
+				break
+			}
+			attrs = append(attrs, "days", days, "hourly", raw)
+			res, err = getWeather(days, hourly)
 		case "read_command":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
@@ -149,7 +185,7 @@ func handleMCP(w http.ResponseWriter, r *http.Request) {
 			resp.Result = mcp.InitResponse
 
 		case mcp.ToolList:
-			resp.Result = mcp.ResultMap{"tools": []mcp.Tool{mcp.SearchTool,mcp.ExtractTool, mcp.TimeNowTool, mcp.WikipediaTool, mcp.ReadCommandTool}}
+			resp.Result = mcp.ResultMap{"tools": []mcp.Tool{mcp.SearchTool,mcp.ExtractTool, mcp.TimeNowTool, mcp.WikipediaTool, mcp.ReadCommandTool, mcp.GetWeatherTool}}
 
 		case mcp.ToolCall:
 			executeToolCall(&req, resp, attrs)

@@ -93,6 +93,10 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			res, err = searchWikipedia(search, title, introOnly)
 
 		case "get_weather":
+			location, _ := tool_call.Args["location"].(string)
+			if location == "" {
+				location = "Singapore"
+			}
 			var days int
 			switch d := tool_call.Args["forecast_days"].(type) {
 			case float64:
@@ -126,7 +130,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 				break
 			}
 			attrs = append(attrs, "days", days, "hourly", raw)
-			res, err = getWeather(days, hourly)
+			res, err = getWeather(location, days, hourly)
 		
 		case "calculator":
 			expr,ok := tool_call.Args["expression"].(string)

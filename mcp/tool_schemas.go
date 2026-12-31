@@ -114,27 +114,6 @@ var ReadFileTool = Tool{
 		Required: []string{"command"},
 	},
 }
-
-var CreateFileTool = Tool{
-	Name:        "create_file",
-	Description: "Create empty files, make directories, and copy, move or rename files inside the sandbox folder. Runs one allow-listed program: mkdir, touch, cp or mv. command is ONLY the program name; every flag and path goes in args as separate strings. Example: to run `mkdir -p notes/2026`, send command \"mkdir\" and args [\"-p\", \"notes/2026\"]. Use paths relative to the sandbox folder, and never start a path with /; writes outside the sandbox are denied. cp and mv overwrite existing files unless you pass -n. This tool cannot write text into a file or delete files. To make a file with text in it, create it here with touch, then add the text with append_file. Shell syntax such as >, |, && and * does not work.",
-	InputSchema: InputSchema{
-		Type: "object",
-		Properties: map[string]Property{
-			"command": {
-				Type:        "string",
-				Description: "Program name only: \"mkdir\", \"touch\", \"cp\" or \"mv\". Not \"mkdir -p\".",
-				Enum:        []string{"mkdir", "touch", "cp", "mv"},
-			},
-			"args": {
-				Type:        "array",
-				Description: "Each flag and path as its own string, e.g. [\"-n\", \"a.txt\", \"backup/a.txt\"]. Allowed flags: mkdir -p; cp -r, -R, -n; mv -n; touch takes none.",
-				Items:       &Property{Type: "string"},
-			},
-		},
-		Required: []string{"command", "args"},
-	},
-}
   
 var GetWeatherTool = Tool{
 	Name:        "get_weather",
@@ -188,19 +167,19 @@ var EditFileTool = Tool{
 	},
 }
 
-var AppendFileTool = Tool{
-	Name:        "append_file",
-	Description: "Append text to the end of an existing file in the sandbox folder. This tool only appends: it never overwrites or changes what is already there. Use edit_file to change or delete existing text. The file must already exist; use create_file with touch to make one. No newline is added for you, so start content with \\n if the file does not already end with one.",
+var WriteFileTool = Tool{
+	Name:        "write_file",
+	Description: "Write text to a file in the sandbox folder. Creates the file if it does not exist. If it does exist, everything in it is replaced with content, so use edit_file to change part of a file, or append_file to add to the end. The parent folder must already exist; use create_file with mkdir to make one.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"path": {
 				Type:        "string",
-				Description: "File to append to, relative to the sandbox folder, e.g. \"notes/todo.md\". Never start it with /.",
+				Description: "File to write, relative to the sandbox folder, e.g. \"notes/todo.md\". Never start it with /.",
 			},
 			"content": {
 				Type:        "string",
-				Description: "Text to add to the end of the file.",
+				Description: "The full text of the file. This replaces anything already in it.",
 			},
 		},
 		Required: []string{"path", "content"},

@@ -33,9 +33,8 @@ var tools = []mcp.Tool{
 	mcp.ExtractTool, 
 	mcp.WikipediaTool, 
 	mcp.ReadFileTool,
-	mcp.CreateFileTool,
 	mcp.EditFileTool,
-	mcp.AppendFileTool,
+	mcp.WriteFileTool,
 	mcp.BashTool,
 }
 
@@ -144,22 +143,6 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			attrs = append(attrs, "command", command, "args", args)
 			res, err = readFile(command, args)
 
-		case "create_file":
-			command, ok := tool_call.Args["command"].(string)
-			if !ok {
-				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
-				break
-			}
-			raw, _ := tool_call.Args["args"].([]any)
-			var args []string
-			for _, a := range raw {
-				if s, ok := a.(string); ok {
-					args = append(args, s)
-				}
-			}
-			attrs = append(attrs, "command", command, "args", args)
-			res, err = createFile(command, args)
-
 		case "edit_file":
 			path, ok := tool_call.Args["path"].(string)
 			if !ok || path == "" {
@@ -181,7 +164,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			attrs = append(attrs, "path", path, "replace_all", replaceAll)
 			res, err = editFile(path, []byte(oldString), []byte(newString), replaceAll)
 		
-		case "append_file":
+		case "write_file":
 			path, ok := tool_call.Args["path"].(string)
 			if !ok || path == "" {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "path must be a non-empty string"}
@@ -193,7 +176,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 				break
 			}
 			attrs = append(attrs, "path", path, "bytes", len(content))
-			res, err = appendFile(path, []byte(content))
+			res, err = writeFile(path, []byte(content))
 
 		case "bash":
 			command, ok := tool_call.Args["command"].(string)

@@ -437,8 +437,17 @@ func editFile(filepath string, old_string, new_string []byte, replace_all bool) 
 	return []byte("Successfully edited file in place"), nil
 }
 
-func appendFile(filepath string, content []byte) ([]byte, error) {
-	f, err := openInSandbox(filepath)
+func createInSandbox(path string) (*os.File, error) {
+	root, err := os.OpenRoot(sandBoxPath)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.OpenFile(strings.TrimLeft(path, "/"), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
+}
+
+func writeFile(filepath string, content []byte) ([]byte, error) {
+	f, err := createInSandbox(filepath)
 	if err!=nil {
 		fmt.Println("error: failed to open file")
 		return nil, err

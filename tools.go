@@ -173,9 +173,10 @@ func getWeather(days int, hourly map[string]bool) ([]byte, error){
 	return []byte(result), nil
 }
 
+var sandBoxPath string = os.Getenv("SANDBOX")
 var sandboxHandler string= os.Getenv("HANDLER")
 
-func readCommand(command string, args []string) ([]byte, error) {
+func readFile(command string, args []string) ([]byte, error) {
 	allow_list := []string{
 	// Browse
 	"ls", "pwd", "du", "df",
@@ -231,7 +232,7 @@ func readCommand(command string, args []string) ([]byte, error) {
 	return []byte(result), nil
 }
 
-func writeCommand(command string, args []string) ([]byte, error) {
+func createFile(command string, args []string) ([]byte, error) {
 	allowed := map[string][]string{
 		"mkdir": {"-p"},
 		"touch": {},
@@ -274,40 +275,197 @@ func writeCommand(command string, args []string) ([]byte, error) {
 Searches and repalces the first instance of old_string to new_string, or all instances if replace_all = true
 The search looks for an exact byte match, down to the type of whitespace present (e.g 4 spaces != 1 tab)
 
-Append Mode:
-Set old_string = ""
-
 Edit Mode
-Set old_string to be replaced by new_string
+Set old_string, new string as per normal
+
+Writw Mode:
+Set new_string = old_string\n + new string, so that old string gets replaced with itself + new
 
 Delete Mode:
-Set new_string = ""
+Set new_string = "", so that all old string gets replaced with ""
 */
 
-func editFiles(filepath, new_string, old_string string, replace_all bool) ([]byte, error) {
+func findAll(s []byte, pattern []byte) []int{
+	tmp := s
+	idx,prev := 0,0
+	occurences:=[]int{}
 
-
+	for idx!=-1{
+		idx = bytes.Index(tmp, pattern)
+		if idx!=-1 {
+			tmp = tmp[idx+len(pattern):]
+			occurences = append(occurences, idx+prev)
+			prev += idx+len(pattern)
+		}
+	}
+	return occurences 
 }
 
-func runBash(command string) ([]byte, error) {
-	cmd := exec.Command("bash", "-c", command)
+func replaceAll(s *[]byte, old_pattern []byte, new_pattern []byte, indexes []int) {
+    src := *s
+    parts := [][]byte{src[:indexes[0]]}
 
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+    for i, idx := range indexes {
+        parts = append(parts, new_pattern)
 
-	err := cmd.Run()
-	if err != nil {
-		return nil, fmt.Errorf("bash failed: %w\nstdout: %s\nstderr: %s",
-			err, stdout.String(), stderr.String())
-	}
+        if idx+len(old_pattern) == len(src) {
+            continue
+        }
 
-	result := stdout.String()
-	if stderr.Len() > 0 {
-		result += "\n[stderr]\n" + stderr.String()
-	}
-	return []byte(result), nil
+        nxt_idx := len(src)
+        if i < len(indexes)-1 {
+            nxt_idx = indexes[i+1]
+        }
+
+        parts = append(parts, src[idx+len(old_pattern):nxt_idx])
+    }
+
+    result := []byte{}
+    for _, arr := range parts {
+        result = append(result, arr...)
+    }
+
+    *s = result
 }
+
+func editFile(filepath string, old_string, new_string []byte, replace_all bool) ([]byte, error) {
+	if replace_all && len(old_string) == 0 {
+		return nil, errors.New("old_string cannot be empty when replace_all is true")
+	}
+
+	f, err := os.OpenFile(sandBoxPath + "/" + filepath, os.O_RDWR,0644)
+	if err!=nil {
+		fmt.Println("error: failed to open file")
+		return nil, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	fileSize:=info.Size()
+	if err!=nil {
+		fmt.Println("error: failed to open file")
+		return nil, err
+	}
+
+	buf:= make([]byte,fileSize)
+
+	n, err := f.Read(buf)
+
+	if err!=nil {
+		fmt.Println("error:", err)
+		return nil, err
+	}
+
+	if int64(n) <fileSize {
+		return nil, errors.New("failed to read file")
+	}
+
+	if !replace_all {
+		idx := bytes.Index(buf, old_string)
+
+		if idx==-1 {
+			fmt.Println("error: old string not found")
+			return nil, errors.New("old string is not found in the file, the match must be byte-exact including whitespace type")
+		}  
+		
+		buf = slices.Replace(buf, idx, idx+len(old_string), new_string...)
+		n, err = f.WriteAt(buf[idx:], int64(idx))
+		if err!=nil {
+			fmt.Println("error: failed to write to file")
+			return nil, err
+		}
+
+		if n!=len(buf)-idx {
+			return nil, errors.New("write operation failed midway, file may be incomplete state")
+		}
+
+		if len(new_string)<len(old_string) { 
+			size_diff := int64(len(old_string) -len(new_string))
+			if err := f.Truncate(fileSize - size_diff); err != nil {
+				fmt.Println("error: failed to truncate file")
+				return nil, err
+			}
+		}
+
+		return []byte("Successfully edited file in place"), nil
+	} 
+
+	occurences :=findAll(buf, old_string)
+
+	if len(occurences)==0 {
+		return nil, errors.New("old string is not found in the file, the match must be byte-exact including whitespace type")
+	}
+
+	replaceAll(&buf, old_string, new_string, occurences)
+
+	n, err = f.WriteAt(buf[occurences[0]:], int64(occurences[0]))
+	if err!=nil {
+		fmt.Println("error: failed to write to file")
+		return nil, err
+	}
+
+	if n!=len(buf) - occurences[0] {
+		return nil, errors.New("write operation failed midway, file may be incomplete state")
+	}
+
+	if len(new_string)<len(old_string) { 
+		size_diff := int64((len(old_string) -len(new_string)) * len(occurences))
+		if err := f.Truncate(fileSize - size_diff); err != nil {
+			fmt.Println("error: failed to truncate file")
+			return nil, err
+		}
+	}
+
+	return []byte("Successfully edited file in place"), nil
+}
+
+func appendFile(filepath string, content []byte) ([]byte, error) {
+	f, err := os.OpenFile(sandBoxPath + "/" + filepath, os.O_RDWR,0644)
+	if err!=nil {
+		fmt.Println("error: failed to open file")
+		return nil, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	fileSize:=info.Size()
+	if err!=nil {
+		fmt.Println("error: failed to open file")
+		return nil, err
+	}
+
+	n, err := f.WriteAt(content, fileSize)
+	if err!=nil {
+		fmt.Println("error: failed to write to file")
+		return nil, err
+	}
+
+	if n!=len(content){
+		return nil, errors.New("write operation failed midway, file may be incomplete state")
+	}
+	return []byte("Successfully wrote to file"), nil
+}
+
+
+// func runBash(command string) ([]byte, error) {
+// 	cmd := exec.Command("bash", "-c", command)
+
+// 	var stdout, stderr bytes.Buffer
+// 	cmd.Stdout = &stdout
+// 	cmd.Stderr = &stderr
+
+// 	err := cmd.Run()
+// 	if err != nil {
+// 		return nil, fmt.Errorf("bash failed: %w\nstdout: %s\nstderr: %s",
+// 			err, stdout.String(), stderr.String())
+// 	}
+
+// 	result := stdout.String()
+// 	if stderr.Len() > 0 {
+// 		result += "\n[stderr]\n" + stderr.String()
+// 	}
+// 	return []byte(result), nil
+// }
 
 
 

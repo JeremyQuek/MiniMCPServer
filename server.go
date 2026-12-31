@@ -32,8 +32,9 @@ var tools = []mcp.Tool{
 	mcp.SearchTool,
 	mcp.ExtractTool, 
 	mcp.WikipediaTool, 
-	mcp.ReadCommandTool,
-	mcp.WriteCommandTool,
+	mcp.ReadFileTool,
+	mcp.CreateFileTool,
+	mcp.EditFileTool,
 }
 
 
@@ -132,7 +133,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "days", days, "hourly", raw)
 			res, err = getWeather(days, hourly)
-		case "read_files":
+		case "read_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
@@ -146,8 +147,8 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 				}
 			}
 			attrs = append(attrs, "command", command, "args", args)
-			res, err = readCommand(command, args)
-		case "write_files":
+			res, err = readFile(command, args)
+		case "create_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a string"}
@@ -161,11 +162,45 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 				}
 			}
 			attrs = append(attrs, "command", command, "args", args)
-			res, err = writeCommand(command, args)
+			res, err = createFile(command, args)
+		case "edit_file":
+			path, ok := tool_call.Args["path"].(string)
+			if !ok || path == "" {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "path must be a non-empty string"}
+				break
+			}
+			oldString, ok := tool_call.Args["old_string"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "old_string must be a string"}
+				break
+			}
+			newString, ok := tool_call.Args["new_string"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "new_string must be a string"}
+				break
+			}
+			replaceAll, _ := tool_call.Args["replace_all"].(bool) 
+
+			attrs = append(attrs, "path", path, "replace_all", replaceAll)
+			res, err = editFile(path, []byte(oldString), []byte(newString), replaceAll)
+		
+		case "append_file":
+			path, ok := tool_call.Args["path"].(string)
+			if !ok || path == "" {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "path must be a non-empty string"}
+				break
+			}
+			content, ok := tool_call.Args["content"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "content must be a string"}
+				break
+			}
+			attrs = append(attrs, "path", path, "bytes", len(content))
+			res, err = appendFile(path, []byte(content))
 		default:
-			resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unknown tool: " + tool_call.Name}
-			return
-	}
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unknown tool: " + tool_call.Name}
+				return
+		}
 	if resp.Error != nil {
 		return
 	}

@@ -23,11 +23,11 @@ type Tool struct {
 
 var SearchTool = Tool{
 	Name:        "search_internet",
-	Description: "Search the web with a natural language query. Returns up to 10 results.",
+	Description: "Search the web. Returns up to 10 results.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
-			"query": {Type: "string", Description: "What to search for"},
+			"query": {Type: "string"},
 		},
 		Required: []string{"query"},
 	},
@@ -35,13 +35,13 @@ var SearchTool = Tool{
 
 var ExtractTool = Tool{
 	Name:        "extract_url",
-	Description: "Fetch one or more web pages and return their content as markdown.",
+	Description: "Fetch web pages as markdown.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"urls": {
 				Type:        "array",
-				Description: "Full URLs of the pages to fetch",
+				Description: "Full URLs",
 				Items:       &Property{Type: "string"},
 			},
 		},
@@ -51,52 +51,44 @@ var ExtractTool = Tool{
 
 var TimeNowTool = Tool{
 	Name:        "get_time_now",
-	Description: "Get the date time information of a location in the IANA Time Zone database, such as 'America/New_York'. If local location is required, pass 'local', it defaults to the local timezone Asia/Singapore, which is UTC+0800.",
+	Description: "Get the current date and time in a timezone.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
-			"location" : {
-				Type: "string",
-				Description: "IANA timezone name, e.g. 'America/New_York'. Pass 'local' for the server's timezone (Asia/Singapore).",
+			"location": {
+				Type:        "string",
+				Description: "IANA timezone, e.g. \"America/New_York\", or \"local\" for Singapore.",
 			},
 		},
 		Required: []string{"location"},
 	},
 }
 
-
 var WikipediaTool = Tool{
 	Name:        "search_wikipedia",
-	Description: "Search English Wikipedia by keyword, or fetch an article as plain text by exact title. Search first if unsure of the title.",
+	Description: "Search English Wikipedia, or fetch an article by exact title. Send search or title, not both. Search first if unsure of the title.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
-			"search": {
-				Type:        "string",
-				Description: "keywords to find articles",
-			},
-			"title": {
-				Type:        "string",
-				Description: "exact title of the article to fetch",
-			},
+			"search": {Type: "string", Description: "Keywords"},
+			"title":  {Type: "string", Description: "Exact article title"},
 			"introOnly": {
 				Type:        "boolean",
-				Description: "return just the intro, which saves a lot of context",
+				Description: "With title, return only the intro. Saves context.",
 			},
 		},
-		Required: []string{},
 	},
 }
 
 var ReadFileTool = Tool{
 	Name:        "read_file",
-	Description: "Run one read-only program and return its output. Allowed programs: ls, pwd, du, df, cat, head, tail, nl, wc, cut, rg, stat, diff, cmp, jq, strings, shasum, basename, dirname, realpath, uname, which. Nothing else will run. command is ONLY the program name; every flag and path goes in args as separate strings. Example: to run `ls -la notes`, send command \"ls\" and args [\"-la\", \"notes\"]. Never put spaces or flags in command. Starts in the sandbox folder. Use paths relative to it, e.g. \"notes/todo.md\", and never start a path with /. Shell syntax such as >, |, && and * does not work; use bash for that.",
+	Description: "Run one read-only program in the sandbox folder. No shell syntax (|, *, &&); use bash for that. Example: `ls -la notes` is command \"ls\", args [\"-la\", \"notes\"].",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"command": {
 				Type:        "string",
-				Description: "Program name only, a single word with no spaces or flags, e.g. \"ls\". Not \"ls -la\".",
+				Description: "Program name only, no flags",
 				Enum: []string{
 					"ls", "pwd", "du", "df",
 					"cat", "head", "tail", "nl", "wc", "cut",
@@ -107,27 +99,28 @@ var ReadFileTool = Tool{
 			},
 			"args": {
 				Type:        "array",
-				Description: "Each flag and path as its own string, e.g. [\"-la\", \"notes\"]. Leave empty if none.",
+				Description: "Each flag and path as its own string. Paths are relative, with no leading /.",
 				Items:       &Property{Type: "string"},
 			},
 		},
 		Required: []string{"command"},
 	},
 }
-  
+
 var GetWeatherTool = Tool{
 	Name:        "get_weather",
-	Description:  "This tool returns the hourly weather forecast for Singapore only. forecast_days is 1 to 16, where 1 means today. hourly lists the variables to return: temperature_2m (°C), relative_humidity_2m (%), precipitation_probability (%), rain (mm) and showers (mm). Total rainfall is rain plus showers. Example: for rain tomorrow, send forecast_days 2 and hourly [\"precipitation_probability\", \"rain\", \"showers\"]. In the response, index i in every array matches the hour at time[i].",
+	Description: "Hourly weather forecast for Singapore only. Total rainfall is rain + showers (mm). Index i in every returned array is the hour time[i].",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"forecast_days": {
-				Type: "integer", 
-				Description: "Number of days of forecast, including the current day"},
+				Type:        "integer",
+				Description: "1 to 16. 1 is today only, 2 includes tomorrow.",
+			},
 			"hourly": {
 				Type:        "array",
-				Description: "The metrics of forecast desired, the api provides temperature, humidity, precipitation proability, rain and showers",
-				Items:      &Property{
+				Description: "Variables to return",
+				Items: &Property{
 					Type: "string",
 					Enum: []string{
 						"temperature_2m", "relative_humidity_2m",
@@ -139,28 +132,28 @@ var GetWeatherTool = Tool{
 		Required: []string{"hourly", "forecast_days"},
 	},
 }
-  
+
 var EditFileTool = Tool{
 	Name:        "edit_file",
-	Description: "Edit a text file in the sandbox folder by replacing old_string with new_string. Read the file first and copy old_string exactly: the match is byte-exact, so 4 spaces is not a tab. old_string must match exactly once: if it matches more than once, the edit fails and nothing changes, so include enough surrounding lines to make it unique, or set replace_all to true to replace every match. To insert, set new_string to old_string plus the new text. To delete, set new_string to \"\". To write into an empty file, or insert at the very top of a file, set old_string to \"\". The file must already exist; use create_file with touch to make one.",
+	Description: "Replace old_string with new_string in an existing file. Read the file first. To insert, repeat old_string in new_string along with the new text.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"path": {
 				Type:        "string",
-				Description: "File to edit, relative to the sandbox folder, e.g. \"notes/todo.md\". Never start it with /.",
+				Description: "Relative to the sandbox folder, no leading /",
 			},
 			"old_string": {
 				Type:        "string",
-				Description: "Exact text to find, including indentation and newlines. Do not include line numbers.",
+				Description: "Exact text, including whitespace. Must match only once unless replace_all is true, so include nearby lines. \"\" inserts at the top of the file.",
 			},
 			"new_string": {
 				Type:        "string",
-				Description: "Text to put in its place. Use \"\" to delete old_string.",
+				Description: "\"\" deletes old_string",
 			},
 			"replace_all": {
 				Type:        "boolean",
-				Description: "true replaces every match. false requires old_string to match exactly once. Defaults to false. Cannot be true if old_string is \"\".",
+				Description: "Replace every match. Default false.",
 			},
 		},
 		Required: []string{"path", "old_string", "new_string"},
@@ -169,18 +162,15 @@ var EditFileTool = Tool{
 
 var WriteFileTool = Tool{
 	Name:        "write_file",
-	Description: "Write text to a file in the sandbox folder. Creates the file if it does not exist. If it does exist, everything in it is replaced with content, so use edit_file to change part of a file, or append_file to add to the end. The parent folder must already exist; use create_file with mkdir to make one.",
+	Description: "Create a file, or overwrite all of an existing one. Use edit_file to change part of a file. The parent folder must exist; make it with bash mkdir -p.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"path": {
 				Type:        "string",
-				Description: "File to write, relative to the sandbox folder, e.g. \"notes/todo.md\". Never start it with /.",
+				Description: "Relative to the sandbox folder, no leading /",
 			},
-			"content": {
-				Type:        "string",
-				Description: "The full text of the file. This replaces anything already in it.",
-			},
+			"content": {Type: "string", Description: "Full text of the file"},
 		},
 		Required: []string{"path", "content"},
 	},
@@ -188,14 +178,11 @@ var WriteFileTool = Tool{
 
 var BashTool = Tool{
 	Name:        "bash",
-	Description: "Run a bash command and return its output. Use it to build, test and run code, or when no other tool fits; prefer read_file, edit_file, append_file and create_file for files. Starts in the sandbox folder. Use paths relative to it, e.g. \"notes/todo.md\", and never start a path with /. Each call is a new shell, so cd and variables do not carry over; chain with && instead. Commands are killed after 60 seconds and cannot take input, so do not run servers or interactive programs.",
+	Description: "Run a bash command in the sandbox folder. Prefer the file tools for reading and editing files. Use relative paths. Each call is a new shell, so cd does not carry over; chain with &&. Killed after 60 seconds. No interactive programs or servers.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
-			"command": {
-				Type:        "string",
-				Description: "The full command line, e.g. \"cd app && go test ./...\". Pipes, redirects and globs work.",
-			},
+			"command": {Type: "string"},
 		},
 		Required: []string{"command"},
 	},
@@ -203,13 +190,13 @@ var BashTool = Tool{
 
 var CalculatorTool = Tool{
 	Name:        "calculator",
-	Description: "Evaluate a math expression exactly with SymPy. Use it for any arithmetic instead of working it out yourself. Also does algebra and calculus. Returns the exact result, plus a decimal when there is one. Write * for every multiplication (2*x, not 2x), and never use commas in numbers (1234, not 1,234), units, or the percent sign for percentages (0.15*200, not 15% * 200). Angles are in radians, so use sin(rad(30)) for 30 degrees. log(x) is the natural log; use log(x, 10) for base 10. For equations use Eq, not =. Examples: \"1234.5 * 0.15\", \"2**100\", \"sqrt(8)\", \"solve(Eq(2*x + 3, 11), x)\", \"diff(x**3, x)\", \"integrate(x**2, (x, 0, 3))\".",
+	Description: "Evaluate a SymPy expression exactly. Use it for all arithmetic, algebra and calculus. Write 2*x not 2x, 1234 not 1,234, 0.15*200 not 15%*200, and Eq(a, b) not a = b. Angles are radians: sin(rad(30)). log(x) is natural; log(x, 10) is base 10.",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
 			"expression": {
 				Type:        "string",
-				Description: "One SymPy expression, e.g. \"(3 + 4) * 12 / 5\". Not a sentence or several lines of code.",
+				Description: "e.g. \"2**100\", \"solve(Eq(2*x + 3, 11), x)\", \"integrate(x**2, (x, 0, 3))\"",
 			},
 		},
 		Required: []string{"expression"},

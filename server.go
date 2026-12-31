@@ -35,6 +35,7 @@ var tools = []mcp.Tool{
 	mcp.ReadFileTool,
 	mcp.CreateFileTool,
 	mcp.EditFileTool,
+	mcp.AppendFileTool,
 }
 
 

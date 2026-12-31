@@ -177,7 +177,7 @@ var EditFileTool = Tool{
 	},
 }
 
-var WriteFileTool = Tool{
+var AppendFileTool = Tool{
 	Name:        "append_file",
 	Description: "Append text to the end of an existing file in the sandbox folder. This tool only appends: it never overwrites or changes what is already there. Use edit_file to change or delete existing text. The file must already exist; use create_file with touch to make one. No newline is added for you, so start content with \\n if the file does not already end with one.",
 	InputSchema: InputSchema{

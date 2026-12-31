@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"log/slog"
 	"os"
-	"mcpserver/mcp"
+	"mcp/protocol"
 	"time"
 	"io"
 	"encoding/json"

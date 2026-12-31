@@ -438,7 +438,7 @@ func editFile(filepath string, old_string, new_string []byte, replace_all bool) 
 }
 
 func appendFile(filepath string, content []byte) ([]byte, error) {
-	f, err := os.OpenFile(sandBoxPath + "/" + filepath, os.O_RDWR,0644)
+	f, err := openInSandbox(filepath)
 	if err!=nil {
 		fmt.Println("error: failed to open file")
 		return nil, err

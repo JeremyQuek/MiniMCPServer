@@ -109,10 +109,14 @@ var ReadFileTool = Tool{
 
 var GetWeatherTool = Tool{
 	Name:        "get_weather",
-	Description: "Hourly weather forecast for Singapore only. Total rainfall is rain + showers (mm). Index i in every returned array is the hour time[i].",
+	Description: "Hourly weather forecast. Total rainfall is rain + showers (mm). Index i in every returned array is the hour time[i].",
 	InputSchema: InputSchema{
 		Type: "object",
 		Properties: map[string]Property{
+			"location": {
+				Type:        "string",
+				Description: "City and full country name, e.g. \"London, United Kingdom\". For a whole country, use its capital. Defaults to Singapore.",
+			},
 			"forecast_days": {
 				Type:        "integer",
 				Description: "1 to 16. 1 is today only, 2 includes tomorrow.",

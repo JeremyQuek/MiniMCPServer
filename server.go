@@ -126,7 +126,16 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "days", days, "hourly", raw)
 			res, err = getWeather(days, hourly)
-
+		
+		case "calculator":
+			expr,ok := tool_call.Args["expression"].(string)
+			if !ok {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "expression must not be empty"}
+				break
+			}
+			attrs = append(attrs, "expression", expr) 
+			res,err = calculateTool(expr)
+			
 		case "read_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {

@@ -174,6 +174,30 @@ func getWeather(days int, hourly map[string]bool) ([]byte, error){
 	return []byte(result), nil
 }
 
+const sympyScript = `
+import sys
+from sympy import sympify, N, Expr
+r = sympify(sys.argv[1])
+print("exact:", r)
+if isinstance(r, Expr):
+    print("decimal:", N(r))
+`
+
+var PYTHON3 = os.Getenv("PYTHON3")
+
+func calculateTool(expression string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, sandboxHandler,
+		PYTHON3, "-c", sympyScript, expression)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("calculation failed: %w\n%s", err, out)
+	}
+	return out, nil
+}
+
 var sandBoxPath string = os.Getenv("SANDBOX")
 var sandboxHandler string= os.Getenv("HANDLER")
 
@@ -233,44 +257,44 @@ func readFile(command string, args []string) ([]byte, error) {
 	return []byte(result), nil
 }
 
-func createFile(command string, args []string) ([]byte, error) {
-	allowed := map[string][]string{
-		"mkdir": {"-p"},
-		"touch": {},
-		"cp":    {"-r", "-R", "-n"},
-		"mv":    {"-n"},
-	}
+// func createFile(command string, args []string) ([]byte, error) {
+// 	allowed := map[string][]string{
+// 		"mkdir": {"-p"},
+// 		"touch": {},
+// 		"cp":    {"-r", "-R", "-n"},
+// 		"mv":    {"-n"},
+// 	}
 
-	flags, ok := allowed[command]
-	if !ok {
-		return nil, fmt.Errorf("command %q is not allowed", command)
-	}
+// 	flags, ok := allowed[command]
+// 	if !ok {
+// 		return nil, fmt.Errorf("command %q is not allowed", command)
+// 	}
 
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") && !slices.Contains(flags, a) {
-			return nil, fmt.Errorf("flag %q is not allowed for %s", a, command)
-		}
-	}
+// 	for _, a := range args {
+// 		if strings.HasPrefix(a, "-") && !slices.Contains(flags, a) {
+// 			return nil, fmt.Errorf("flag %q is not allowed for %s", a, command)
+// 		}
+// 	}
 
-	argv := append([]string{command}, args...)
-	cmd := exec.Command(sandboxHandler, argv...)
+// 	argv := append([]string{command}, args...)
+// 	cmd := exec.Command(sandboxHandler, argv...)
 	
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
+// 	var stdout, stderr bytes.Buffer
+// 	cmd.Stdout = &stdout
+// 	cmd.Stderr = &stderr
 
-	err := cmd.Run()
+// 	err := cmd.Run()
 
-	if err != nil {
-		return nil, fmt.Errorf("%s failed: %w\n%s", command, err, stderr.String())
-	}
+// 	if err != nil {
+// 		return nil, fmt.Errorf("%s failed: %w\n%s", command, err, stderr.String())
+// 	}
 
-	result := stdout.String()
-	if stderr.Len() > 0 {
-		result += "\n[stderr]\n" + stderr.String()
-	}
-	return []byte(result), nil
-}
+// 	result := stdout.String()
+// 	if stderr.Len() > 0 {
+// 		result += "\n[stderr]\n" + stderr.String()
+// 	}
+// 	return []byte(result), nil
+// }
 
 /*
 Searches and repalces the first instance of old_string to new_string, or all instances if replace_all = true

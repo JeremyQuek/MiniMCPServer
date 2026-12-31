@@ -202,7 +202,7 @@ var BashTool = Tool{
 }
 
 var CalculatorTool = Tool{
-	Name:        "calculate",
+	Name:        "calculator",
 	Description: "Evaluate a math expression exactly with SymPy. Use it for any arithmetic instead of working it out yourself. Also does algebra and calculus. Returns the exact result, plus a decimal when there is one. Write * for every multiplication (2*x, not 2x), and never use commas in numbers (1234, not 1,234), units, or the percent sign for percentages (0.15*200, not 15% * 200). Angles are in radians, so use sin(rad(30)) for 30 degrees. log(x) is the natural log; use log(x, 10) for base 10. For equations use Eq, not =. Examples: \"1234.5 * 0.15\", \"2**100\", \"sqrt(8)\", \"solve(Eq(2*x + 3, 11), x)\", \"diff(x**3, x)\", \"integrate(x**2, (x, 0, 3))\".",
 	InputSchema: InputSchema{
 		Type: "object",

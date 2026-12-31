@@ -362,14 +362,22 @@ func editFile(filepath string, old_string, new_string []byte, replace_all bool) 
 		return nil, errors.New("failed to read file")
 	}
 
-	if !replace_all {
-		idx := bytes.Index(buf, old_string)
+	var occurences []int
+	if len(old_string) == 0 {
+		occurences = []int{0} 
+	} else {
+		occurences = findAll(buf, old_string)
+	}
 
-		if idx==-1 {
-			fmt.Println("error: old string not found")
-			return nil, errors.New("old string is not found in the file, the match must be byte-exact including whitespace type")
-		}  
-		
+	if len(occurences)==0 {
+		return nil, errors.New("old string is not found in the file, the match must be byte-exact including whitespace type")
+	}
+	if !replace_all {
+		if len(occurences)>1 {
+			return nil, errors.New("old string must be unique if replace_all = false, provide more surrounding context")
+		}
+
+		idx :=occurences[0]
 		buf = slices.Replace(buf, idx, idx+len(old_string), new_string...)
 		n, err = f.WriteAt(buf[idx:], int64(idx))
 		if err!=nil {
@@ -390,9 +398,7 @@ func editFile(filepath string, old_string, new_string []byte, replace_all bool) 
 		}
 
 		return []byte("Successfully edited file in place"), nil
-	} 
-
-	occurences :=findAll(buf, old_string)
+	}
 
 	if len(occurences)==0 {
 		return nil, errors.New("old string is not found in the file, the match must be byte-exact including whitespace type")

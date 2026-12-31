@@ -130,12 +130,48 @@ func searchWikipedia(search string, title string, introOnly bool) ([]byte, error
 	return out, nil
 }
 
+type geocodeData struct {
+	Name      string  `json:"name"`
+	Country   string  `json:"country"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
 
-func getWeather(days int, hourly map[string]bool) ([]byte, error){
+func geocodeAPI(city string) (geocodeData, error) {
+	client := http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + url.QueryEscape(city))
+	if err != nil {
+		return geocodeData{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return geocodeData{}, fmt.Errorf("geocoding returned HTTP %d", resp.StatusCode)
+	}
+
+	var body struct {
+		Results []geocodeData `json:"results"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return geocodeData{}, err
+	}
+	if len(body.Results) == 0 {
+		return geocodeData{}, fmt.Errorf("no place called %q, try a nearby city", city)
+	}
+	return body.Results[0], nil
+}
+
+func getWeather(location string, days int, hourly map[string]bool) ([]byte, error){
+	info,err:=geocodeAPI(location)
+	if err!=nil {
+		return nil, err
+	}
+	
+	lat,lon:=info.Latitude, info.Longitude
+	
 	args := []string{
 		"-sG", "https://api.open-meteo.com/v1/forecast",
-		"-d", "latitude=1.35",
-  		"-d", "longitude=103.82",
+		"-d", "latitude=" + strconv.FormatFloat(lat, 'f', -1, 64),
+		"-d", "longitude=" + strconv.FormatFloat(lon, 'f', -1, 64),
 	}
 
 	hourly_stats := "hourly="
@@ -156,12 +192,12 @@ func getWeather(days int, hourly map[string]bool) ([]byte, error){
 	args = append(args, forecast_days)
 	
 	args = append(args, "--data-urlencode")
-	args = append(args, "timezone=Asia/Singapore")
+	args = append(args, "timezone=auto")
 	cmd := exec.Command("curl", args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout= &stdout
 	cmd.Stderr= &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 
 	if err != nil {
 		return nil, fmt.Errorf("%s failed: %w\n%s", "curl", err, stderr.String())

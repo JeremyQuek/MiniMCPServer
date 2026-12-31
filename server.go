@@ -36,6 +36,7 @@ var tools = []mcp.Tool{
 	mcp.CreateFileTool,
 	mcp.EditFileTool,
 	mcp.AppendFileTool,
+	mcp.BashTool,
 }
 
 
@@ -198,6 +199,15 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "path", path, "bytes", len(content))
 			res, err = appendFile(path, []byte(content))
+
+		case "bash":
+			command, ok := tool_call.Args["command"].(string)
+			if !ok || command == "" {
+				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "command must be a non-empty string"}
+				break
+			}
+			attrs = append(attrs, "command", command)
+			res, err = runBash(command)
 		default:
 				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "unknown tool: " + tool_call.Name}
 				return

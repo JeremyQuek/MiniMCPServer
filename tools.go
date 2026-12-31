@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"context"
 )
 
 
@@ -294,6 +295,7 @@ func findAll(s []byte, pattern []byte) []int{
 		idx = bytes.Index(tmp, pattern)
 		if idx!=-1 {
 			tmp = tmp[idx+len(pattern):]
+		
 			occurences = append(occurences, idx+prev)
 			prev += idx+len(pattern)
 		}
@@ -446,26 +448,32 @@ func appendFile(filepath string, content []byte) ([]byte, error) {
 	return []byte("Successfully wrote to file"), nil
 }
 
+func runBash(command string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
 
-// func runBash(command string) ([]byte, error) {
-// 	cmd := exec.Command("bash", "-c", command)
+	cmd := exec.CommandContext(ctx, sandboxHandler, "bash", "-c", command)
+	cmd.WaitDelay = 2 * time.Second
 
-// 	var stdout, stderr bytes.Buffer
-// 	cmd.Stdout = &stdout
-// 	cmd.Stderr = &stderr
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
 
-// 	err := cmd.Run()
-// 	if err != nil {
-// 		return nil, fmt.Errorf("bash failed: %w\nstdout: %s\nstderr: %s",
-// 			err, stdout.String(), stderr.String())
-// 	}
+	err := cmd.Run()
+	if ctx.Err() == context.DeadlineExceeded {
+		return nil, fmt.Errorf("bash timed out after 60s\nstdout: %s\nstderr: %s",
+			stdout.String(), stderr.String())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("bash failed: %w\nstdout: %s\nstderr: %s",
+			err, stdout.String(), stderr.String())
+	}
 
-// 	result := stdout.String()
-// 	if stderr.Len() > 0 {
-// 		result += "\n[stderr]\n" + stderr.String()
-// 	}
-// 	return []byte(result), nil
-// }
-
+	result := stdout.String()
+	if stderr.Len() > 0 {
+		result += "\n[stderr]\n" + stderr.String()
+	}
+	return []byte(result), nil
+}
 
 

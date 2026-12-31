@@ -195,3 +195,18 @@ var AppendFileTool = Tool{
 		Required: []string{"path", "content"},
 	},
 }
+
+var BashTool = Tool{
+	Name:        "bash",
+	Description: "Run a bash command and return its output. Use it to build, test and run code, or when no other tool fits; prefer read_file, edit_file and write_file for files. Starts in the sandbox root. Unlike the other tools, / here is the real system root, so use relative paths, e.g. \"notes/todo.md\". Each call is a new shell, so cd and variables do not carry over; chain with && instead. Commands are killed after 60 seconds and cannot take input, so do not run servers or interactive programs.",
+	InputSchema: InputSchema{
+		Type: "object",
+		Properties: map[string]Property{
+			"command": {
+				Type:        "string",
+				Description: "The full command line, e.g. \"cd app && go test ./...\". Pipes, redirects and globs work.",
+			},
+		},
+		Required: []string{"command"},
+	},
+}

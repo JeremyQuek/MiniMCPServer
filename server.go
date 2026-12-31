@@ -32,6 +32,7 @@ var tools = []mcp.Tool{
 	mcp.SearchTool,
 	mcp.ExtractTool, 
 	mcp.WikipediaTool, 
+	mcp.CalculatorTool,
 	mcp.ReadFileTool,
 	mcp.EditFileTool,
 	mcp.WriteFileTool,
@@ -135,7 +136,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "expression", expr) 
 			res,err = calculateTool(expr)
-			
+
 		case "read_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {

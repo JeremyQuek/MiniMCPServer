@@ -71,7 +71,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "urls", len(urls))
 			res, err = extractTavily(urls)
-			
+
 		case "get_time_now":
 			location,ok := tool_call.Args["location"].(string)
 			if !ok {
@@ -82,21 +82,9 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			attrs = append(attrs, "location", location)
 
 		case "search_wikipedia":
-			search, ok := tool_call.Args["search"].(string)
-			if !ok {
-				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a string"}
-				break
-			}
-			title, ok := tool_call.Args["title"].(string)
-			if !ok {
-				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a string"}
-				break
-			}
-			introOnly, ok := tool_call.Args["introOnly"].(bool)
-			if !ok {
-				resp.Error = &mcp.ErrorMap{Code: mcp.InvalidParams, Message: "location must be a bool"}
-				break
-			}
+			search, _ := tool_call.Args["search"].(string)
+			title, _ := tool_call.Args["title"].(string)
+			introOnly, _ := tool_call.Args["introOnly"].(bool)
 
 			attrs = append(attrs, "search", search)
 			attrs = append(attrs, "title", title)

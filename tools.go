@@ -330,12 +330,22 @@ func replaceAll(s *[]byte, old_pattern []byte, new_pattern []byte, indexes []int
     *s = result
 }
 
+func openInSandbox(path string) (*os.File, error) {
+	root, err := os.OpenRoot(sandBoxPath)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.OpenFile(strings.TrimLeft(path, "/"), os.O_RDWR, 0)
+}
+
 func editFile(filepath string, old_string, new_string []byte, replace_all bool) ([]byte, error) {
 	if replace_all && len(old_string) == 0 {
 		return nil, errors.New("old_string cannot be empty when replace_all is true")
 	}
 
-	f, err := os.OpenFile(sandBoxPath + "/" + filepath, os.O_RDWR,0644)
+	f, err := openInSandbox(filepath)
+	// f, err := os.OpenFile(sandBoxPath + "/" + filepath, os.O_RDWR,0644)
 	if err!=nil {
 		fmt.Println("error: failed to open file")
 		return nil, err

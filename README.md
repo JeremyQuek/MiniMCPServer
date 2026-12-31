@@ -5,14 +5,19 @@ A small [Model Context Protocol](https://modelcontextprotocol.io) server written
 It implements MCP spec version [**2025-11-25**](https://modelcontextprotocol.io/specification/2025-11-25) over HTTP. JSON-RPC 2.0 requests go by POST to `/mcp`. It does not stream.
 
 ## Tools
-
-| Tool | What it does | Needs |
+ 
+| Tool | What the model can do with it | Needs |
 |---|---|---|
-| `search` | Web search, up to 10 results | Tavily key |
-| `extract` | Fetches one or more URLs and returns them as markdown | Tavily key |
-| `wikipedia` | Searches English Wikipedia, or fetches an article by exact title (`introOnly` returns just the intro) | nothing |
-| `time_now` | Current local time (Singapore, UTC+8) | nothing |
-| `read_command` | Runs one read-only program from an allow-list, from `/Users` | nothing |
+| `search_internet` | Search the web and get up to 10 results | Tavily key |
+| `extract_url` | Read one or more web pages as markdown | Tavily key |
+| `search_wikipedia` | Search English Wikipedia, or read an article by its exact title | nothing |
+| `get_weather` | Get an hourly forecast for Singapore, up to 16 days ahead | nothing |
+| `get_time_now` | Get the current time in any IANA timezone | nothing |
+| `calculator` | Work out arithmetic, algebra and calculus exactly with SymPy | Python and SymPy |
+| `read_file` | Run a read-only program such as `ls`, `cat` or `rg` | sandbox |
+| `edit_file` | Replace text in an existing file | sandbox |
+| `write_file` | Create a file, or overwrite an existing one | sandbox |
+| `bash` | Run any bash command, for up to 60 seconds | sandbox |
 
 ### `read_command`
 
@@ -32,6 +37,7 @@ Flags that would make an allowed program run another program are blocked (`rg --
 2. Start the server:
 
    ```sh
+   make setup //requires Python3.14 version
    make run
    ```
 

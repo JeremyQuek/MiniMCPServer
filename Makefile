@@ -7,4 +7,4 @@ run: handler
 	go run main.go tools.go server.go
 
 handler:
-	go build -o ./bin/handler ./sandbox/write_handler.go
+	go build -o ./bin/handler ./handler/handler.go

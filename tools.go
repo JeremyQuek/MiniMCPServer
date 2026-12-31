@@ -270,8 +270,24 @@ func writeCommand(command string, args []string) ([]byte, error) {
 	return []byte(result), nil
 }
 
+/*
+Searches and repalces the first instance of old_string to new_string, or all instances if replace_all = true
+The search looks for an exact byte match, down to the type of whitespace present (e.g 4 spaces != 1 tab)
+
+Append Mode:
+Set old_string = ""
+
+Edit Mode
+Set old_string to be replaced by new_string
+
+Delete Mode:
+Set new_string = ""
+*/
+
+func editFiles(filepath, new_string, old_string string, replace_all bool) ([]byte, error) {
 
 
+}
 
 func runBash(command string) ([]byte, error) {
 	cmd := exec.Command("bash", "-c", command)
@@ -292,3 +308,6 @@ func runBash(command string) ([]byte, error) {
 	}
 	return []byte(result), nil
 }
+
+
+

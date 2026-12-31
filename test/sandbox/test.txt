@@ -1,2 +1,13 @@
-hi can u see! this is sandboxed env for you
-fwekfodewkdwe!
+hello! editing files works too. this is a sandboxed env.
+
+
+
+
+GOOFY!
+
+GOOFY!
+
+
+hi
+
+GOOFY!

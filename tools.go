@@ -189,8 +189,8 @@ func calculateTool(expression string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, sandboxHandler,
-		PYTHON3, "-c", sympyScript, expression)
+	cmd := exec.CommandContext(ctx, PYTHON3, "-I", "-c", sympyScript, expression)
+	cmd.Env = []string{}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("calculation failed: %w\n%s", err, out)

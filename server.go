@@ -56,6 +56,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "query", query)
 			res, err = searchTavily(query)
+
 		case "extract_url":
 			raw, ok := tool_call.Args["urls"].([]any)
 			if !ok {
@@ -70,6 +71,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "urls", len(urls))
 			res, err = extractTavily(urls)
+			
 		case "get_time_now":
 			location,ok := tool_call.Args["location"].(string)
 			if !ok {
@@ -78,6 +80,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			res,err = getTimeNow(location)
 			attrs = append(attrs, "location", location)
+
 		case "search_wikipedia":
 			search, ok := tool_call.Args["search"].(string)
 			if !ok {
@@ -100,6 +103,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			attrs = append(attrs, "introOnly", introOnly)
 			
 			res, err = searchWikipedia(search, title, introOnly)
+
 		case "get_weather":
 			var days int
 			switch d := tool_call.Args["forecast_days"].(type) {
@@ -135,6 +139,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "days", days, "hourly", raw)
 			res, err = getWeather(days, hourly)
+
 		case "read_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
@@ -150,6 +155,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "command", command, "args", args)
 			res, err = readFile(command, args)
+
 		case "create_file":
 			command, ok := tool_call.Args["command"].(string)
 			if !ok {
@@ -165,6 +171,7 @@ func executeToolCall(req *mcp.MCPRequest, resp *mcp.MCPResponse, attrs []any) {
 			}
 			attrs = append(attrs, "command", command, "args", args)
 			res, err = createFile(command, args)
+
 		case "edit_file":
 			path, ok := tool_call.Args["path"].(string)
 			if !ok || path == "" {

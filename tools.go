@@ -211,14 +211,6 @@ func getWeather(location string, days int, hourly map[string]bool) ([]byte, erro
 	return []byte(result), nil
 }
 
-const sympyScript = `
-import sys
-from sympy import sympify, N, Expr
-r = sympify(sys.argv[1])
-print("exact:", r)
-if isinstance(r, Expr):
-    print("decimal:", N(r))
-`
 
 var PYTHON3 = os.Getenv("PYTHON3")
 
@@ -226,7 +218,7 @@ func calculateTool(expression string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, PYTHON3, "-I", "-c", sympyScript, expression)
+	cmd := exec.CommandContext(ctx, PYTHON3, "-I", "./helpers/calculator.py", expression)
 	cmd.Env = []string{}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
